@@ -1,5 +1,19 @@
 # Dutch Zipformer Small Streaming ASR Model
 
+![Jacky the Parrot](https://raw.githubusercontent.com/jackyspace/reading_parrot/main/graphics/jacky_the_parrot.png)
+
+```
+      .--.      .--..--.
+     /  o\_____/o\    o\
+    |    |    |   \____|
+   /'---'\__./'--'---'\
+  |       |          |
+  |       |          |
+  |       |__________|
+   \`-----'/        \`--/
+     .__/            \__.'
+```
+
 A streaming automatic speech recognition (ASR) model for Dutch language, trained from scratch using the [icefall](https://github.com/k2-fsa/icefall) framework. This repository contains a **25M parameter** Zipformer small streaming model optimized for real-time transcription of Dutch speech.
 
 ## Overview
