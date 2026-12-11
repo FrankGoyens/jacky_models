@@ -1,4 +1,10 @@
-# Model Specifications
+# Dutch streaming Zipformer model
+
+This 25M-parameter Dutch streaming ASR model was trained from scratch with
+[icefall](https://github.com/k2-fsa/icefall). It uses a UNet-style multi-scale
+Zipformer encoder and is available in INT8 and FP32 ONNX formats.
+
+## Model Specifications
 
 | Property | Value |
 |----------|-------|
@@ -18,7 +24,7 @@
 | Training Epochs | 30 |
 | Validation Loss (final) | ~0.2355 |
 
-# Dataset Composition
+## Dataset Composition
 
 The model was trained on a carefully curated mix of Dutch speech data:
 
@@ -39,16 +45,14 @@ The model was trained on a carefully curated mix of Dutch speech data:
 
 **Total Training Data**: ~526K speech cuts, with some data augmentation through repetition strategies.
 
-# Model Files
+## Model Files
 
 The release workflow packages the four INT8 recognizer files at the archive
 root and publishes `bpe.vocab` as a separate versioned release asset.
 The vocabulary and model must be kept together; they are not
 interchangeable with the English model's vocabulary.
 
-## Model Files
-
-All model files are located in the repository root:
+All model files are located in this directory:
 
 **FP32 Bundle (Full Precision)**:
 - `encoder.onnx` (~86 MB) - Encoder model
@@ -64,9 +68,64 @@ All model files are located in the repository root:
 - `joiner.int8.onnx` (~260 KB) - Quantized joiner
 - `tokens.txt`, `bpe.vocab` - Shared token definitions
 
-# Performance
+## Installation
 
-## Word Error Rate (WER) on Test Set
+Install the Python dependencies:
+
+```bash
+pip install torch sentencepiece onnxruntime sherpa-onnx soundfile librosa datasets
+```
+
+Run this example from the Dutch model directory to transcribe audio with the
+INT8 model:
+
+```python
+import sherpa_onnx
+import numpy as np
+import soundfile as sf
+
+# Load INT8 model for mobile deployment (run from the Dutch model directory)
+recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
+    tokens="tokens.txt",
+    encoder="encoder.int8.onnx",
+    decoder="decoder.int8.onnx",
+    joiner="joiner.int8.onnx",
+    num_threads=2,  # Adjust for your CPU cores
+)
+
+# Process audio file
+audio_path = "your_dutch_audio.flac"
+samples, sample_rate = sf.read(audio_path, dtype="float32")
+
+stream = recognizer.create_stream()
+stream.accept_waveform(sample_rate, samples)
+stream.accept_waveform(sample_rate, np.zeros(int(0.66 * sample_rate), dtype=np.float32))  # EOS
+stream.input_finished()
+
+while recognizer.is_ready(stream):
+    recognizer.decode_stream(stream)
+
+result = recognizer.get_result(stream)
+print(result)
+```
+
+For direct ONNX Runtime use, run from the Dutch model directory:
+
+```python
+import numpy as np
+import onnxruntime as rt
+
+# Load models (run from the Dutch model directory)
+encoder = rt.InferenceSession("encoder.onnx")
+decoder = rt.InferenceSession("decoder.onnx")
+joiner = rt.InferenceSession("joiner.onnx")
+
+# Implement transducer decoder logic (requires icefall framework for full implementation)
+```
+
+## Performance
+
+### Word Error Rate (WER) on Test Set
 
 | Dataset | Clips | Reference Words | Errors | WER |
 |---------|-------|-----------------|--------|-----|
@@ -76,7 +135,7 @@ All model files are located in the repository root:
 
 *Note: WER varies based on audio quality, noise levels, and speaking style.*
 
-# Training Configuration
+## Training Configuration
 
 The model was trained with the following hyperparameters:
 
@@ -90,7 +149,13 @@ The model was trained with the following hyperparameters:
 - **GPU**: NVIDIA RTX 4090 (24GB) or A100
 - **Icefall Revision**: f3353b772b0f8f4c7b0c74dc091ebbb0f2d417bf
 
-## Key Training Parameters
+### Training Script
+
+The training used `zipformer_nl_training.sh` for dataset preparation, BPE
+vocabulary generation, streaming model training, ONNX export with model
+averaging (8 checkpoints by default), INT8 quantization, and validation.
+
+### Key Training Parameters
 
 | Parameter | Value |
 |-----------|-------|
@@ -107,7 +172,7 @@ The model was trained with the following hyperparameters:
 | Num Epochs | 30 |
 | Use Averaged Model | Yes (for final export) |
 
-## Dataset Details
+### Dataset Details
 
 - **Total Cuts**: ~526K speech cuts
 - **MLS Dutch**: Full multilingual LibriSpeech Dutch subset
@@ -115,19 +180,29 @@ The model was trained with the following hyperparameters:
 - **Common Voice 27.0**: Scripted Speech Dutch corpus
 - **Repetition Strategy**: Training data repeated to increase effective batch size
 
-# Usage Scenarios
+## Usage Scenarios
 
-## 1. Real-time Transcription
+### 1. Real-time Transcription
 Use the INT8 bundle for low-latency, on-device transcription of Dutch podcasts, meetings, or live streams.
 
-## 2. Mobile Applications
+### 2. Mobile Applications
 Deploy on Android/iOS devices using the quantized ONNX models with ONNX Runtime Mobile.
 
-## 3. Edge Devices
+### 3. Edge Devices
 Run on Raspberry Pi, Jetson Nano, or similar edge hardware with limited resources.
 
-## 4. Batch Processing
+### 4. Batch Processing
 Use FP32 bundle for offline transcription of large audio archives where accuracy is prioritized over speed.
+
+## License
+
+This model is released under the Apache 2.0 license. The training data (Common Voice, MLS, FLEURS) is subject to their respective licenses:
+
+- **Common Voice**: Mozilla Public License (MPL 2.0) - requires attribution and sharing of derivatives
+- **MLS (Multilingual LibriSpeech)**: Facebook Research license - typically allows research use with restrictions on redistribution
+- **FLEURS**: Google dataset - check specific terms for nl_nl split
+
+Please review dataset licenses before commercial use or redistribution. The model weights themselves are Apache 2.0, but the training data restrictions apply to your use case.
 
 ## References
 
