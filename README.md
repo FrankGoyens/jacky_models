@@ -1,6 +1,4 @@
-# Dutch Zipformer Small Streaming ASR Model
-
-![Jacky the Parrot](https://raw.githubusercontent.com/jackyspace/reading_parrot/main/graphics/jacky_the_parrot.png)
+# Models used in the "Read to kids with Jacky" mobile app
 
 ```
                                       .:=+++++=-.           
@@ -80,6 +78,34 @@
 
 A streaming automatic speech recognition (ASR) model for Dutch language, trained from scratch using the [icefall](https://github.com/k2-fsa/icefall) framework. This repository contains a **25M parameter** Zipformer small streaming model optimized for real-time transcription of Dutch speech.
 
+## Releases and model vocabularies
+
+Releases publish the Dutch INT8 model as `.tar.bz2`, plus a separate
+`bpe.vocab` for each language. The English ONNX model remains hosted
+[upstream by Sherpa](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17);
+only its matching exported vocabulary is stored here. See the
+[English vocabulary notes](sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/README.md)
+and [Dutch model notes](sherpa-onnx-streaming-zipformer-nl-25M-2026-11-29/README.md).
+These vocabularies are model-specific and must be replaced together with the
+corresponding model when its tokenizer changes.
+
+Push a version tag such as `v1.0.0` to run the release workflow. It builds the
+Dutch archive with the recognizer files at its root, publishes both vocabularies
+separately, `SHA256SUMS`, and a schema-v2 `manifest.json` with the exact release
+URLs, sizes and checksums. Copy the generated manifest to the app's manifest
+host only after the release is available. Release
+assets are immutable inputs to the manifest; publish a new tag for changes.
+
+To build the same artifacts locally (requires `bash`, `tar`, `bzip2`,
+`sha256sum` and `jq`):
+
+```sh
+bash scripts/build-release.sh /tmp/jacky-model-release OWNER/REPOSITORY v1.0.0
+```
+
+The Dutch files are part of this repository and must be present in the checkout
+(with Git LFS files hydrated, if used).
+
 ## Overview
 
 This model is based on the efficient Zipformer architecture designed by K2-FSA, which achieves state-of-the-art performance with 50% fewer FLOPs than Conformer models. It uses a UNet-style multi-scale encoder with specialized modules (BiasNorm, Swoosh, Balancer, Whitener) and is optimized for edge deployment via ONNX runtime.
@@ -135,7 +161,7 @@ The model was trained on a carefully curated mix of Dutch speech data:
 
 ### Model Files
 
-All model files are located in the repository root:
+Dutch model files are located in `sherpa-onnx-streaming-zipformer-nl-25M-2026-11-29/`:
 
 **FP32 Bundle (Full Precision)**:
 - `encoder.onnx` (~86 MB) - Encoder model
@@ -167,7 +193,7 @@ import sherpa_onnx
 import numpy as np
 import soundfile as sf
 
-# Load INT8 model for mobile deployment (files in repository root)
+# Load INT8 model for mobile deployment (run from the Dutch model directory)
 recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
     tokens="tokens.txt",
     encoder="encoder.int8.onnx",
@@ -198,7 +224,7 @@ print(result)
 import numpy as np
 import onnxruntime as rt
 
-# Load models (files in repository root)
+# Load models (run from the Dutch model directory)
 encoder = rt.InferenceSession("encoder.onnx")
 decoder = rt.InferenceSession("decoder.onnx")
 joiner = rt.InferenceSession("joiner.onnx")
@@ -299,21 +325,6 @@ Please review dataset licenses before commercial use or redistribution. The mode
 - **MLS Dutch**: Facebook Multilingual LibriSpeech
 - **FLEURS**: Google's multilingual language understanding dataset
 
-## Contributing
-
-Contributions welcome! Please open issues for bugs or feature requests. For model improvements:
-1. Fork the repository
-2. Create a feature branch
-3. Submit a pull request with detailed changes
-
-## Issues & Support
-
-For questions, bugs, or feature requests, please open an issue on GitHub. When reporting issues, include:
-- Your system specifications (CPU/GPU, OS, Python version)
-- Audio samples that fail transcription
-- Expected vs actual output
-- Full error messages
-
 ## Disclaimer
 
 This model is provided for research and development purposes. Performance may vary based on:
@@ -325,5 +336,3 @@ This model is provided for research and development purposes. Performance may va
 Always test with your specific use case before deployment in production environments.
 
 ---
-
-*Model trained on 2024-11-30 using icefall commit f3353b772b0f8f4c7b0c74dc091ebbb0f2d417bf*
